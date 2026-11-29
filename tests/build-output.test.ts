@@ -16,7 +16,7 @@ describe('server code compiles to something Vercel can run', () => {
   it('the project is set to CommonJS output', () => {
     expect(cfg.options.module).toBe(ts.ModuleKind.CommonJS);
   });
-  it.each(['middleware.ts', 'api/auth.ts', 'api/me.ts', 'api/refresh.ts', 'api/checkout.ts', 'api/stripe-webhook.ts', 'lib/gate.ts'])('%s has no ES module syntax in its output', (file) => {
+  it.each(['middleware.ts', 'api/auth.ts', 'api/account-setup.ts', 'api/me.ts', 'api/refresh.ts', 'api/checkout.ts', 'api/stripe-webhook.ts', 'api/beat-audio.ts', 'api/share.ts', 'lib/gate.ts'])('%s has no ES module syntax in its output', (file) => {
     const out = compile(file);
     expect(out).not.toMatch(/^\s*import\s/m);
     expect(out).not.toMatch(/^\s*export\s+(default|const|function|async|\{)/m);

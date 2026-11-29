@@ -32,10 +32,13 @@ export const supa = {
   user: (id = USER_ID, email = 'a@b.co'): Route => (u) => (u.endsWith('/auth/v1/user') ? res({ id, email }) : undefined),
   userRejected: (): Route => (u) => (u.endsWith('/auth/v1/user') ? res({ message: 'bad jwt' }, 401) : undefined),
   owned: (...mods: string[]): Route => (u) => (u.includes('/rest/v1/produce_entitlements?select=module') ? res(mods.map((module) => ({ module }))) : undefined),
+  profile: (over: Record<string, unknown> = {}): Route => (u) => (u.includes('/rest/v1/produce_profiles?') && u.includes('user_id=eq.') ? res([{
+    user_id: USER_ID, username: 'tester', email: 'a@b.co', email_required: false, password_change_required: false, ...over,
+  }]) : undefined),
 };
 
 export function deps(f: typeof fetch, over: Partial<Deps['env']> = {}, now = 1_700_000_000_000): Deps {
-  return { env: { ...ENV, ...over }, fetch: f, now: () => now, open: false };
+  return { env: { ...ENV, ...over }, fetch: f, now: () => now };
 }
 
 export function setEnv(over: Record<string, string | undefined> = {}) {

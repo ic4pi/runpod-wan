@@ -1,9 +1,9 @@
 import type { Deps } from './env';
 import { authConfigured } from './env';
 import { COOKIE_ACCESS, COOKIE_ENT, COOKIE_REFRESH, parseCookies, setCookie } from './cookies';
-import { FREE_FOR_TESTING, moduleForPath } from './modules';
+import { moduleForPath } from './modules';
 import { readEntitlements, signEntitlements } from './session';
-import { getUser, listOwned } from './supabase';
+import { getProfile, getUser, listOwned } from './supabase';
 
 export const ENT_TTL_SECONDS = 600;
 
@@ -19,7 +19,6 @@ export async function decide(req: { url: string; cookie: string | null }, d: Dep
   const url = new URL(req.url);
   const mod = moduleForPath(url.pathname);
   if (!mod) return { allow: true, setCookies: [] };
-  if (d.open ?? FREE_FOR_TESTING) return { allow: true, setCookies: [] };
 
   if (!authConfigured(d.env)) return { allow: false, redirect: '/account/?error=config' };
 
@@ -41,10 +40,14 @@ export async function decide(req: { url: string; cookie: string | null }, d: Dep
     const user = await getUser(d, access);
     if (!user) return { allow: false, redirect: canRefresh ? refresh : login };
 
+    const profile = await getProfile(d, access, user.id);
+    if (!profile) throw new Error('profile missing');
+    if (profile.email_required || profile.password_change_required) return { allow: false, redirect: '/account/?setup=1' };
+
     const owned = await listOwned(d, access);
     if (!owned.includes(mod)) return { allow: false, redirect: login };
 
-    const value = await signEntitlements(d.env.SESSION_SECRET!, { uid: user.id, mods: owned, exp: d.now() + ENT_TTL_SECONDS * 1000 });
+    const value = await signEntitlements(d.env.SESSION_SECRET!, { uid: user.id, mods: owned, exp: d.now() + ENT_TTL_SECONDS * 1000, ready: true });
     return { allow: true, setCookies: [setCookie(COOKIE_ENT, value, ENT_TTL_SECONDS)] };
   } catch {
     return { allow: false, redirect: '/account/?error=unavailable' };

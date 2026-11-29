@@ -26,10 +26,23 @@
       <button type="button" role="tab" id="tab-signup" aria-selected="false">Create account</button>
     </div>
     <form id="auth-form" novalidate>
-      <label>Email<input id="email" type="email" autocomplete="email" required></label>
-      <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="72" required></label>
+      <label><span id="identifier-label">Username or email</span><input id="identifier" type="text" autocomplete="username" maxlength="254" required></label>
+      <label id="username-field" hidden>Username<input id="username" type="text" autocomplete="off" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+"><span class="hint">3–32 letters, numbers, or underscores.</span></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" maxlength="72" required></label>
       <p class="hint" id="pw-hint" hidden>At least 8 characters.</p>
       <button type="submit" id="submit" class="primary">Sign in</button>
+    </form>
+  </section>
+
+  <section id="account-setup" hidden>
+    <h1>Finish account setup</h1>
+    <p class="lede" id="setup-intro">Add your email and choose a new password before opening paid modules. This will be required at every sign-in until completed.</p>
+    <form id="setup-form" novalidate>
+      <label id="setup-email-field">Email<input id="setup-email" type="email" autocomplete="email" maxlength="254"></label>
+      <label id="setup-password-field">New password<input id="setup-password" type="password" autocomplete="new-password" minlength="8" maxlength="72"></label>
+      <label id="setup-confirm-field">Confirm new password<input id="setup-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72"></label>
+      <p class="hint">Use at least 8 characters. Do not reuse the temporary password.</p>
+      <button type="submit" id="setup-submit" class="primary">Save and open my account</button>
     </form>
   </section>
 

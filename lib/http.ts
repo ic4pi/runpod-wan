@@ -30,11 +30,31 @@ export function safeNext(next: string | null): string {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const USERNAME_RE = /^[a-z0-9][a-z0-9_]{2,31}$/;
+
+export function validEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && EMAIL_RE.test(email) ? email : null;
+}
+
+export function validUsername(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const username = value.trim().toLowerCase();
+  return USERNAME_RE.test(username) ? username : null;
+}
+
+/** Login accepts the existing password even when it predates the new-password policy. */
+export function validLogin(identifier: unknown, password: unknown): { identifier: string; password: string } | null {
+  if (typeof identifier !== 'string' || typeof password !== 'string') return null;
+  const id = identifier.trim().toLowerCase();
+  if (!id || id.length > 254 || password.length < 1 || password.length > 72) return null;
+  return { identifier: id, password };
+}
+
 export function validCredentials(email: unknown, password: unknown): { email: string; password: string } | null {
-  if (typeof email !== 'string' || typeof password !== 'string') return null;
-  const e = email.trim().toLowerCase();
-  if (e.length > 254 || !EMAIL_RE.test(e)) return null;
-  if (password.length < 8 || password.length > 72) return null;
+  const e = validEmail(email);
+  if (!e || typeof password !== 'string' || password.length < 8 || password.length > 72) return null;
   return { email: e, password };
 }
 

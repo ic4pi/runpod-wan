@@ -1,55 +1,59 @@
 # Grocery Ecosystem
 
-Grocery is a modular music platform built with React, TypeScript, Vite, and Web Audio.
+Grocery is a modular music platform built with React, TypeScript, Vite, Web Audio, Vercel, Supabase, and Stripe.
 
 ## Product lanes
 
-- **Grocery** — real-audio beat store. Preview recordings, buy a non-exclusive lease, and download the beat with its license.
-- **Sprouts** — vocal recording. Free: upload one beat, record one vocal over it with the default template, save the song. Sprouts Pro ($3.99): every vocal template, doubles, ad-libs and backups, effects, Levels, the 4-track mixer (vocal records on track 1) and the Pastry handoff.
-- **Pastry** — mixing and mastering.
-- **Beet** — existing synth/drum module retained in the repository. Its addition is delayed, not deleted.
+- **Grocery** — real-audio beat store, tagged previews, optional non-exclusive leases, and direct upload of an artist's own track or stems.
+- **Sprouts** — vocal recording, layered takes, effects, session export, and finished-song web-player sharing.
+- **Pastry** — mixing, mastering, WAV export, and the same web-player sharing.
+- **Beet** — retained synth/drum module; its addition is delayed, not deleted.
 - **Diced** — planned sampler/loop module; not for sale.
 
-Grocery does not duplicate Sprouts's recorder and does not use synthesized or procedurally generated fallback audio as store inventory.
+Grocery does not duplicate Sprouts' recorder and never uses synthesized fallback audio as store inventory. Buying or leasing a beat is optional: an artist can upload one track or up to eight stems without signing in, recording and sharing from there.
 
-## Grocery buyer flow
+## Beat flow
 
-1. Browse ten catalog slots.
-2. Preview an available recording for up to 30 seconds.
-3. Sign in only to lease or download.
-4. Pay through server-created Stripe Checkout.
-5. A signature-verified Stripe webhook grants the lease in Supabase.
-6. Download the original audio, `LICENSE.txt`, `purchase.json`, and `READ-ME.txt` as a ZIP.
-7. Record vocals in Sprouts and finish the song in Pastry.
+1. Five real recordings are active; five empty slots say **Coming soon**.
+2. Public `audioUrl` files contain audible Capi Capi tags. Visitors can preview or record over those tagged beats.
+3. Clean originals live in `private-beats/`, outside every public app folder.
+4. Stripe Checkout and the signature-verified webhook create the lease in Supabase.
+5. `api/beat-audio.ts` returns clean audio only to the signed-in buyer after a database-backed lease check.
+6. Sprouts sends the performance and beat credit to Pastry; either app can publish the finished song to `/share/?id=…`.
 
-Every slot currently requires a real `audioUrl` before it becomes available. Empty slots say **Coming soon** and cannot be previewed or sold.
+No original-beat ZIP or original-file download button is offered. Clean audio sent to a browser for recording cannot be made theoretically copy-proof, but the originals have no public static URL and the site does not offer them as downloads.
 
-### Activate a catalog slot
+## Add another beat
 
-1. Add the real recording under `grocery/public/beats/`.
-2. Set its `audioUrl` in `lib/beats.ts`, for example:
+1. Put the clean master in `private-beats/` and add its server-only filename mapping in `lib/beat-files.ts`.
+2. Render a full-length tagged MP3 into `grocery/public/beats/`, with tags at 4 seconds and every 24 seconds.
+3. Point the matching `audioUrl` in `lib/beats.ts` to that tagged file.
+4. Use the real title and producer. Leave BPM/key undefined unless they are known; do not invent them.
+5. Verify price/license wording, run all tests and the production build, and test tagged and verified-leased recording.
 
-   ```ts
-   audioUrl: '/beats/backseat-gospel.mp3'
-   ```
+## Finished-song sharing
 
-3. Verify its title, producer credit, BPM, key, and server-side price.
-4. Run all tests and the production build.
-
-The current implementation uses the same public URL for preview and licensed download. Before commercial launch, add separate public previews and private full-file delivery if raw catalog URLs must be protected.
+- `POST /api/share` creates a random upload ID and a short-lived Supabase signed upload URL. Large WAVs upload directly to storage rather than through Vercel's request-body limit.
+- A second call verifies the stored byte count and writes a small public metadata manifest.
+- `GET /api/share?id=…` returns the public player metadata and finished-song audio URL.
+- `/share/` is a public, cross-device player. IndexedDB is still used only for same-device module handoffs, never pretended to be public sharing.
+- The `produce-shares` bucket is auto-provisioned with a 48 MB file cap and an audio/JSON MIME allowlist. Only finished songs and their public player metadata belong there; original beats never do.
+- Sharing requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. If unavailable, the UI reports the failure and WAV export remains available.
 
 ## Project structure
 
 ```text
-grocery/       Beat store at /
-sprouts/       Vocal recording at /sprouts/
-pastry/        Mixing and mastering at /pastry/
-beet/          Retained module at /beet/; addition delayed
-account/       Account and module checkout at /account/
-api/           Auth, Stripe Checkout, webhooks, and license endpoints
-lib/           Server-authoritative catalog, module, and access logic
-supabase/      Entitlement and beat-license migrations
-scripts/       Multi-app production build
+grocery/        Beat store at /
+sprouts/        Vocal recording at /sprouts/
+pastry/         Mixing and mastering at /pastry/
+beet/           Retained module at /beet/
+share/          Public finished-song player at /share/
+account/        Account and module checkout at /account/
+private-beats/  Server-only clean originals
+api/            Auth, Stripe, lease, clean-audio, and share endpoints
+lib/            Server-authoritative catalog and access logic
+supabase/       Entitlement and beat-license migrations
+scripts/        Multi-app production build
 ```
 
 ## Development
@@ -62,42 +66,16 @@ npm run typecheck
 npm test
 npm --prefix grocery ci
 npm --prefix grocery test
+npm --prefix beet test
 npm run build
 ```
 
-The root build assembles all four Vite apps plus Account into `dist/` for one Vercel deployment.
-
-| Address | App |
-|---|---|
-| `/` | Grocery beat store |
-| `/sprouts/` | Sprouts vocal recording (open to everyone; Pro features unlock with the Sprouts Pro purchase) |
-| `/pastry/` | Pastry mixing and mastering |
-| `/beet/` | Retained Beet module |
-| `/account/` | Sign in and module purchases |
+The root build assembles Grocery, Sprouts, Pastry, Beet, Account, and Share into `dist/` for one Vercel deployment. `vercel.json` includes `private-beats/**` only in the clean-audio function bundle.
 
 `middleware.ts` protects paid module routes and fails closed when authentication or configuration is unclear. Beat leases use a separate `grocery_beat_licenses` table; buying a beat does not unlock a module, and buying a module does not grant a beat lease.
 
 ## Accounts and payments
 
-See `docs/ACCOUNTS_SETUP.md`. In short:
+See `docs/ACCOUNTS_SETUP.md`. Configure Supabase Auth, the server environment variables, Stripe, and the signature-verified `checkout.session.completed` webhook. Login accepts username or email; sign-up includes a unique username. The owner-only provisioning workflow creates the default `ldoyle` and `capi` complimentary full-access accounts with forced email/password setup, without fabricating Stripe purchases. Test the complete purchase, webhook grant, account setup, and clean in-app recording flow before using live keys.
 
-- Run `supabase/run-this-once.sql` in Supabase.
-- Configure Supabase Auth and the server environment variables in Vercel.
-- Configure Stripe and the signature-verified `checkout.session.completed` webhook.
-- Test the complete purchase and verified-license download before using live keys.
-
-Never paste secrets into chat or commit them. Purchases are granted only by the verified webhook, never by the browser.
-
-## Integration
-
-See `GROCERY_INTEGRATION.md` for the current handoff between the beat store, Sprouts, and Pastry.
-
-## Before real beat sales
-
-- Add the owner's real recordings and activate their `audioUrl` values.
-- Run the beat-license SQL migration.
-- Complete a Stripe test purchase and webhook verification.
-- Review producer credit and the plain-English license with the owner and qualified legal counsel.
-- Decide whether full audio files need private delivery.
-
-The included license text is an implementation draft, not legal advice.
+Never paste secrets into chat or commit them. Purchases are granted only by the verified webhook, never by the browser. Review producer credit and license wording with the owner and qualified legal counsel before real sales; implementation wording is not legal advice.

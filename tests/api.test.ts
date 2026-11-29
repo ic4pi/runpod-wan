@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as auth } from '../api/auth';
+import { POST as setup } from '../api/account-setup';
 import { POST as checkout } from '../api/checkout';
 import { GET as me } from '../api/me';
 import { GET as refreshGet, POST as refreshPost } from '../api/refresh';
-import { safeNext, validCredentials } from '../lib/http';
+import { safeNext, validCredentials, validLogin, validUsername } from '../lib/http';
 import { MODULES } from '../lib/modules';
 import { USER_ID, fakeFetch, res, setEnv, supa } from './helpers';
 
@@ -33,6 +34,13 @@ describe('input checks', () => {
     expect(validCredentials(' A@B.co ', 'password1')).toEqual({ email: 'a@b.co', password: 'password1' });
     for (const [e, p] of [['nope', 'password1'], ['a@b.co', 'short'], ['a@b.co', 'x'.repeat(73)], [1, 'password1'], ['a@b.co', null], ['a b@c.co', 'password1']]) expect(validCredentials(e, p)).toBeNull();
   });
+  it('accepts usernames and existing shorter passwords only for login', () => {
+    expect(validUsername(' Ldoyle ')).toBe('ldoyle');
+    expect(validUsername('ab')).toBeNull();
+    expect(validUsername('bad-name')).toBeNull();
+    expect(validLogin('ldoyle', '1234567')).toEqual({ identifier: 'ldoyle', password: '1234567' });
+    expect(validCredentials('a@b.co', '1234567')).toBeNull();
+  });
   it('only redirects to paths on this site', () => {
     expect(safeNext('/pastry/')).toBe('/pastry/');
     for (const bad of [null, '', 'https://evil.com', '//evil.com', '/\\evil.com', 'pastry', '/a\nb']) expect(safeNext(bad)).toBe('/account/');
@@ -49,10 +57,24 @@ describe('sign in and out', () => {
     expect(c.find((x) => x.startsWith('pr=RT'))).toContain('Max-Age=2592000');
     expect(await r.json()).toEqual({ ok: true }); // tokens never appear in the body
   });
+  it('signs in by username through a server-only lookup, including a shorter temporary password', async () => {
+    const f = fakeFetch(
+      (u) => u.includes('/rest/v1/produce_profiles?') && u.includes('username=eq.ldoyle') ? res([{ user_id: USER_ID, username: 'ldoyle' }]) : undefined,
+      (u, init) => !init?.method && u.endsWith(`/auth/v1/admin/users/${USER_ID}`) ? res({ id: USER_ID, email: 'ldoyle@accounts.invalid' }) : undefined,
+      (u) => u.includes('grant_type=password') ? res(session) : undefined,
+    );
+    vi.stubGlobal('fetch', f.fn);
+    const r = await auth(post('/api/auth', { action: 'login', identifier: 'ldoyle', password: '1234567' }));
+    expect(r.status).toBe(200);
+    const lookup = f.calls.find((c) => c.url.includes('username=eq.ldoyle'))!;
+    expect((lookup.init?.headers as Record<string, string>).Authorization).toBe('Bearer service-key');
+    const login = f.calls.find((c) => c.url.includes('grant_type=password'))!;
+    expect(JSON.parse(String(login.init?.body))).toMatchObject({ email: 'ldoyle@accounts.invalid', password: '1234567' });
+  });
   it('says the same thing for a wrong password and rejects bad input', async () => {
     vi.stubGlobal('fetch', fakeFetch((u) => (u.includes('grant_type=password') ? res({}, 400) : undefined)).fn);
     expect((await auth(post('/api/auth', { action: 'login', email: 'a@b.co', password: 'password1' }))).status).toBe(401);
-    expect((await auth(post('/api/auth', { action: 'login', email: 'bad', password: 'password1' }))).status).toBe(400);
+    expect((await auth(post('/api/auth', { action: 'login', identifier: '', password: 'password1' }))).status).toBe(400);
     expect((await auth(post('/api/auth', { action: 'nope' }))).status).toBe(400);
   });
   it('blocks calls from other sites', async () => {
@@ -62,7 +84,7 @@ describe('sign in and out', () => {
   });
   it('sign-up that needs email confirmation sets no cookies', async () => {
     vi.stubGlobal('fetch', fakeFetch((u) => (u.endsWith('/auth/v1/signup') ? res({ id: USER_ID }) : undefined)).fn);
-    const r = await auth(post('/api/auth', { action: 'signup', email: 'a@b.co', password: 'password1' }));
+    const r = await auth(post('/api/auth', { action: 'signup', email: 'a@b.co', username: 'tester', password: 'password1' }));
     expect(await r.json()).toEqual({ ok: true, confirm: true }); expect(cookiesOf(r)).toHaveLength(0);
   });
   it('logs out by clearing every cookie', async () => {
@@ -84,14 +106,53 @@ describe('who am I', () => {
     const b = await r.json(); expect(b.error).toBe('signed_out'); expect(b.catalog).toHaveLength(4);
   });
   it('returns the email and only what the user owns', async () => {
-    vi.stubGlobal('fetch', fakeFetch(supa.user(USER_ID, 'me@x.co'), supa.owned('beet')).fn);
+    vi.stubGlobal('fetch', fakeFetch(supa.user(USER_ID, 'me@x.co'), supa.profile({ email: 'me@x.co', username: 'me' }), supa.owned('beet')).fn);
     const b = await (await get('pa=AT')).json();
-    expect(b).toMatchObject({ email: 'me@x.co', owned: ['beet'], payments: true });
+    expect(b).toMatchObject({ email: 'me@x.co', username: 'me', setupRequired: false, owned: ['beet'], payments: true });
     expect(JSON.stringify(b)).not.toMatch(/service-key|sk_test/);
+  });
+  it('keeps mandatory email and password setup visible after every login', async () => {
+    vi.stubGlobal('fetch', fakeFetch(supa.user(USER_ID, 'ldoyle@accounts.invalid'), supa.profile({ username: 'ldoyle', email: null, email_required: true, password_change_required: true }), supa.owned('pastry')).fn);
+    const b = await (await get('pa=AT')).json();
+    expect(b).toMatchObject({ username: 'ldoyle', email: '', emailRequired: true, passwordChangeRequired: true, setupRequired: true });
+    expect(JSON.stringify(b)).not.toContain('ldoyle@accounts.invalid');
   });
   it('says expired when the token is stale but a refresh cookie exists', async () => {
     vi.stubGlobal('fetch', fakeFetch(supa.userRejected()).fn);
     expect((await (await get('pa=old; pr=RT')).json()).error).toBe('expired');
+  });
+});
+
+describe('mandatory account setup', () => {
+  it('saves the email, replaces the temporary password, and clears both setup flags', async () => {
+    const f = fakeFetch(
+      supa.user(),
+      supa.profile({ username: 'ldoyle', email: null, email_required: true, password_change_required: true }),
+      (u, init) => init?.method === 'PUT' && u.endsWith(`/auth/v1/admin/users/${USER_ID}`) ? res({ id: USER_ID }) : undefined,
+    );
+    vi.stubGlobal('fetch', f.fn);
+    const r = await setup(post('/api/account-setup', { email: 'REAL@example.com', password: 'new-password' }, { cookie: 'pa=AT' }));
+    expect(r.status).toBe(200);
+    const update = f.calls.find((c) => c.init?.method === 'PUT')!;
+    expect(JSON.parse(String(update.init?.body))).toEqual({ email: 'real@example.com', password: 'new-password', email_confirm: true });
+    expect((update.init?.headers as Record<string, string>).Authorization).toBe('Bearer service-key');
+    const patch = f.calls.find((c) => c.init?.method === 'PATCH')!;
+    expect(JSON.parse(String(patch.init?.body))).toMatchObject({ email: 'real@example.com', email_required: false, password_change_required: false });
+  });
+
+  it('rejects missing email, short passwords, signed-out users, and cross-site calls', async () => {
+    const f = fakeFetch(supa.user(), supa.profile({ email_required: true, password_change_required: true }));
+    vi.stubGlobal('fetch', f.fn);
+    expect((await setup(post('/api/account-setup', { email: 'bad', password: 'new-password' }, { cookie: 'pa=AT' }))).status).toBe(400);
+    expect((await setup(post('/api/account-setup', { email: 'real@example.com', password: 'short' }, { cookie: 'pa=AT' }))).status).toBe(400);
+    expect((await setup(post('/api/account-setup', { email: 'real@example.com', password: 'new-password' }))).status).toBe(401);
+    expect((await setup(post('/api/account-setup', { email: 'real@example.com', password: 'new-password' }, { origin: 'https://evil.test', cookie: 'pa=AT' }))).status).toBe(403);
+    expect(f.calls.some((c) => c.init?.method === 'PUT')).toBe(false);
+  });
+
+  it('fails closed when setup administration is not configured', async () => {
+    setEnv({ SUPABASE_SERVICE_ROLE_KEY: undefined });
+    expect((await setup(post('/api/account-setup', { email: 'real@example.com', password: 'new-password' }, { cookie: 'pa=AT' }))).status).toBe(503);
   });
 });
 

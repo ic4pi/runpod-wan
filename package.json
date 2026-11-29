@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "scripts": {
     "build": "node scripts/build-site.mjs",
+    "provision:accounts": "tsx scripts/provision-full-access.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -12,6 +13,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.3",
     "vitest": "^5.1.0"
   }

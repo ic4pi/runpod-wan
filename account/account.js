@@ -3,7 +3,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
   var mode = 'login';
-  var NAMES = { pastry: 'Pastry', beet: 'Beet', sprouts: 'Sprouts Pro' };
+  var NAMES = { pastry: 'Pastry', beet: 'Beet', sprouts: 'Sprouts' };
 
   function el(tag, attrs) {
     var n = document.createElement(tag);
@@ -16,8 +16,8 @@
     b.textContent = text; b.className = isError ? 'error' : ''; b.hidden = !text;
   }
   function show(which) {
-    ['loading', 'signed-out', 'signed-in'].forEach(function (id) { $(id).hidden = id !== which; });
-    $('signout').hidden = which !== 'signed-in';
+    ['loading', 'signed-out', 'account-setup', 'signed-in'].forEach(function (id) { $(id).hidden = id !== which; });
+    $('signout').hidden = which !== 'signed-in' && which !== 'account-setup';
   }
   function money(c) { return '$' + (c / 100).toFixed(2); }
   function api(path, body) {
@@ -33,6 +33,7 @@
     var need = params.get('need'), err = params.get('error'), cancelled = params.get('cancelled');
     if (err === 'config') banner('Paid modules are coming soon.');
     else if (err === 'unavailable') banner('We could not check your account just now. Try again in a minute.', true);
+    else if (params.get('setup')) banner('Finish the required account setup before opening paid modules.');
     else if (need && NAMES[need]) banner('Sign in with an account that owns ' + NAMES[need] + ' to open it.');
     else if (cancelled) banner('Checkout cancelled. You were not charged.');
   }
@@ -44,8 +45,8 @@
       var head = el('h2', {}, el('span', {}, m.name, owned ? el('span', { className: 'owned' }, 'Owned') : ''),
         m.priceCents ? el('span', { className: 'price' }, money(m.priceCents)) : '');
       var action;
-      if (owned) action = el('a', { className: 'open', href: '/' + m.id + '/' }, 'Open ' + m.name);
-      else if (m.status !== 'live') action = el('span', { className: 'soon' }, 'Coming soon');
+      if (owned && m.status === 'live') action = el('a', { className: 'open', href: '/' + m.id + '/' }, 'Open ' + m.name);
+      else if (m.status !== 'live') action = el('span', { className: 'soon' }, owned ? 'Owned · available when released' : 'Coming soon');
       else {
         action = el('button', { className: 'buy', type: 'button' }, 'Buy for ' + money(m.priceCents));
         if (!me.payments) { action.disabled = true; action.textContent = 'Payments open soon'; }
@@ -64,6 +65,21 @@
       }).catch(function () { banner('Could not start checkout.', true); btn.disabled = false; btn.textContent = label; });
   }
 
+  function renderSetup(me) {
+    $('setup-email-field').hidden = !me.emailRequired;
+    $('setup-password-field').hidden = !me.passwordChangeRequired;
+    $('setup-confirm-field').hidden = !me.passwordChangeRequired;
+    $('setup-email').required = me.emailRequired;
+    $('setup-password').required = me.passwordChangeRequired;
+    $('setup-confirm').required = me.passwordChangeRequired;
+    $('setup-intro').textContent = me.emailRequired && me.passwordChangeRequired
+      ? 'Add your email and choose a new password before opening paid modules. This is required at every sign-in until completed.'
+      : me.emailRequired ? 'Add your email before opening paid modules. This is required at every sign-in until completed.'
+        : 'Choose a new password before opening paid modules. This is required at every sign-in until completed.';
+    show('account-setup');
+    (me.emailRequired ? $('setup-email') : $('setup-password')).focus();
+  }
+
   // Accounts are not switched on yet: show what is coming, with no sign-in form to fail.
   function showComingSoon(catalog) {
     $('who').textContent = 'Paid modules are coming soon.';
@@ -76,7 +92,8 @@
   function load(retry) {
     return api('/api/me').then(function (r) { return r.json().then(function (b) { return { r: r, b: b }; }); }).then(function (x) {
       if (x.r.ok) {
-        $('who').textContent = 'Signed in as ' + x.b.email;
+        if (x.b.setupRequired) { renderSetup(x.b); return; }
+        $('who').textContent = 'Signed in as @' + x.b.username + (x.b.email ? ' · ' + x.b.email : '');
         renderModules(x.b); show('signed-in');
         var paid = params.get('paid');
         if (paid && NAMES[paid] && x.b.owned.indexOf(paid) < 0) waitForPurchase(paid, 0);
@@ -87,6 +104,7 @@
         return api('/api/refresh', {}).then(function (r) { return r.ok ? load(true) : (show('signed-out'), null); });
       }
       if (x.b.error === 'not_configured') { showComingSoon(x.b.catalog || []); return; }
+      if (x.r.status >= 500) banner('We could not load your account. Run the latest database setup and try again.', true);
       show('signed-out');
     }).catch(function () { banner('Could not reach the server. Check your connection.', true); show('signed-out'); });
   }
@@ -108,8 +126,15 @@
     $('tab-login').setAttribute('aria-selected', String(m === 'login'));
     $('tab-signup').setAttribute('aria-selected', String(m === 'signup'));
     $('submit').textContent = m === 'login' ? 'Sign in' : 'Create account';
+    $('identifier-label').textContent = m === 'login' ? 'Username or email' : 'Email';
+    $('identifier').autocomplete = m === 'login' ? 'username' : 'email';
+    $('identifier').inputMode = m === 'login' ? 'text' : 'email';
+    $('username-field').hidden = m === 'login';
+    $('username').required = m === 'signup';
     $('pw-hint').hidden = m !== 'signup';
     $('password').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+    if (m === 'login') $('password').removeAttribute('minlength');
+    else $('password').setAttribute('minlength', '8');
   }
   $('tab-login').addEventListener('click', function () { setMode('login'); });
   $('tab-signup').addEventListener('click', function () { setMode('signup'); });
@@ -117,7 +142,10 @@
   $('auth-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var btn = $('submit'); btn.disabled = true; banner('');
-    api('/api/auth', { action: mode, email: $('email').value, password: $('password').value })
+    var payload = { action: mode, password: $('password').value };
+    if (mode === 'login') payload.identifier = $('identifier').value;
+    else { payload.email = $('identifier').value; payload.username = $('username').value; }
+    api('/api/auth', payload)
       .then(function (r) { return r.json().then(function (b) { return { r: r, b: b }; }); })
       .then(function (x) {
         if (x.r.ok && x.b.confirm) { banner('Check your email to confirm your account, then sign in.'); setMode('login'); }
@@ -127,10 +155,29 @@
       .then(function () { btn.disabled = false; });
   });
 
+  $('setup-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if ($('setup-password').required && $('setup-password').value !== $('setup-confirm').value) {
+      banner('The new passwords do not match.', true); $('setup-confirm').focus(); return;
+    }
+    var btn = $('setup-submit'); btn.disabled = true; banner('');
+    api('/api/account-setup', { email: $('setup-email').value, password: $('setup-password').value })
+      .then(function (r) { return r.json().then(function (b) { return { r: r, b: b }; }); })
+      .then(function (x) {
+        if (!x.r.ok) { banner(x.b.message || 'Could not save account setup.', true); return; }
+        $('setup-password').value = ''; $('setup-confirm').value = '';
+        params.delete('setup');
+        banner('Account setup complete. Your paid modules are ready.');
+        return load(false);
+      }).catch(function () { banner('Could not reach the server. Check your connection.', true); })
+      .then(function () { btn.disabled = false; });
+  });
+
   $('signout').addEventListener('click', function () {
-    api('/api/auth', { action: 'logout' }).then(function () { banner('Signed out.'); show('signed-out'); });
+    api('/api/auth', { action: 'logout' }).then(function () { banner('Signed out.'); setMode('login'); show('signed-out'); });
   });
 
   intro();
+  setMode('login');
   load(false);
 })();

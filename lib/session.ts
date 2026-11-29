@@ -23,7 +23,7 @@ async function key(secret: string, usage: KeyUsage[]): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, usage);
 }
 
-export interface EntPayload { uid: string; mods: string[]; exp: number } // exp in ms
+export interface EntPayload { uid: string; mods: string[]; exp: number; ready: true } // exp in ms
 
 export async function signEntitlements(secret: string, p: EntPayload): Promise<string> {
   const body = b64url(enc.encode(JSON.stringify(p)));
@@ -39,7 +39,7 @@ export async function readEntitlements(secret: string, value: string | undefined
     const ok = await crypto.subtle.verify('HMAC', await key(secret, ['verify']), fromB64url(sig), enc.encode(body));
     if (!ok) return null;
     const p = JSON.parse(new TextDecoder().decode(fromB64url(body))) as EntPayload;
-    if (typeof p.uid !== 'string' || !Array.isArray(p.mods) || typeof p.exp !== 'number' || p.exp <= now) return null;
+    if (typeof p.uid !== 'string' || !Array.isArray(p.mods) || typeof p.exp !== 'number' || p.exp <= now || p.ready !== true) return null;
     return p;
   } catch {
     return null;
