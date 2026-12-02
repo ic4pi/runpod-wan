@@ -11,6 +11,7 @@ import { DEFAULT_TEMPLATE_ID, LEVEL_DEFS, NEUTRAL_LEVELS, TEMPLATES, getTemplate
 import { useSmk } from '@/lib/smk';
 import { Toaster } from '@/components/ui/sonner';
 import { SpectrumBars, VaporBackdrop } from '@/components/vx/Visuals';
+import { ThemeToggle } from '@/components/vx/ThemeToggle';
 import { setVxSource } from '@/lib/vx-analyser';
 
 const MAX_STEMS = 24;
@@ -149,10 +150,13 @@ export default function App() {
       <VaporBackdrop />
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-5 pb-16 pt-6">
         <header>
+          <div className="flex items-center justify-between gap-3">
           <h1 className="text-lg">
             <span className="vx-wordmark vx-chrome">PASTRY</span><span className="text-primary">.</span>
             <span className="ml-2 align-middle font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground/60">Mix &amp; Master</span>
           </h1>
+          <ThemeToggle />
+          </div>
           <p className="mt-3 text-sm text-muted-foreground">Pick a sound, drop your stems, get a finished master.</p>
           <div className="vx-panel mt-4 overflow-hidden px-3 pb-2 pt-3"><SpectrumBars bars={48} className="h-24 w-full" /></div>
           {smk === 'connected' && (

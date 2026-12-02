@@ -6,6 +6,7 @@ import { MixerSection } from '@/sections/MixerSection';
 import { TakesSection } from '@/sections/TakesSection';
 import { Toaster } from '@/components/ui/sonner';
 import { VaporBackdrop } from '@/components/vx/Visuals';
+import { ThemeToggle } from '@/components/vx/ThemeToggle';
 import { EntitlementProvider, ProNote, useEntitlement } from '@/lib/entitlement';
 
 const TABS: { id: Tab; label: string; icon: typeof Mic }[] = [
@@ -61,8 +62,9 @@ function Shell() {
       <div className="lg:grid lg:grid-cols-[minmax(400px,42%)_1fr]">
         {/* Left / hero panel — the halo owns this space */}
         <aside className="flex flex-col border-b border-border lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-r">
-          <div className="flex items-center justify-between px-5 pt-5 lg:px-8 lg:pt-8">
+          <div className="flex items-center justify-between gap-3 px-5 pt-5 lg:px-8 lg:pt-8">
             <Wordmark />
+            <ThemeToggle className="ml-auto" />
             <div className="text-right">
               <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Template</p>
               <p className="mt-1 font-mono text-xs uppercase tracking-[0.15em] text-primary">{template.short}</p>

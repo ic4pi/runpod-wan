@@ -1,4 +1,5 @@
 import type { CatalogBeat } from '../../lib/catalog';
+import { useTheme } from '@/lib/vx-theme';
 
 const palettes = {
   teal: ['#00f0ff', '#0066ff', '#8b5cff'],
@@ -7,9 +8,17 @@ const palettes = {
   sky: ['#9be7ff', '#8b5cff', '#ff2bd6'],
 } as const;
 
+const warmPalettes = {
+  teal: ['#ffd23f', '#ff7a1a', '#ff2d3d'],
+  yellow: ['#fff1b8', '#ffb020', '#e8320f'],
+  sage: ['#ffe08a', '#ff9a3c', '#c2185b'],
+  sky: ['#ffd9a0', '#ff6a2a', '#ff2d3d'],
+} as const;
+
 /** A holographic vinyl: spins slowly on hover and fast while its preview plays. */
 export function BeatArt({ beat, large = false, playing = false }: { beat: CatalogBeat; large?: boolean; playing?: boolean }) {
-  const [a, b, c] = palettes[beat.art];
+  const [theme] = useTheme();
+  const [a, b, c] = (theme === 'warm' ? warmPalettes : palettes)[beat.art];
   return (
     <div aria-hidden="true" className={`relative shrink-0 ${large ? 'aspect-square w-full' : 'h-24 w-24'}`}>
       <div className="absolute inset-[-14%] rounded-full opacity-60 blur-2xl transition-opacity duration-500" style={{ background: `radial-gradient(circle, ${b}66, transparent 65%)`, opacity: playing ? 0.95 : 0.45 }} />

@@ -1,5 +1,19 @@
 (function () {
   'use strict';
+  // Warm / cool look, shared with Grocery, Sprouts and Pastry (same saved choice).
+  var theme = 'cool';
+  try { if (localStorage.getItem('vx-theme') === 'warm') theme = 'warm'; } catch (e) { /* default */ }
+  function paintTheme() {
+    document.documentElement.setAttribute('data-theme', theme);
+    var b = document.getElementById('theme');
+    if (b) { b.querySelector('i').textContent = theme === 'warm' ? '☀' : '❄'; b.querySelector('span').textContent = theme === 'warm' ? 'Warm' : 'Cool'; b.setAttribute('aria-label', theme === 'warm' ? 'Switch to cool colors' : 'Switch to warm colors'); }
+  }
+  paintTheme();
+  document.addEventListener('DOMContentLoaded', function () {
+    paintTheme();
+    var b = document.getElementById('theme');
+    if (b) b.addEventListener('click', function () { theme = theme === 'warm' ? 'cool' : 'warm'; try { localStorage.setItem('vx-theme', theme); } catch (e) { /* ignore */ } paintTheme(); });
+  });
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
   var mode = 'login';

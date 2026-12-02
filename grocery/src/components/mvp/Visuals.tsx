@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { pal } from '@/lib/vx-theme';
 import { idleBands, prefersReducedMotion, readBands, readWave } from '@/lib/mvp/analyser';
 
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
@@ -62,6 +63,7 @@ const STARS = Array.from({ length: 140 }, (_, i) => ({
 export function VaporBackdrop() {
   const bands = useRef(new Float32Array(8));
   const ref = useCanvasLoop((ctx, w, h, t) => {
+    const P = pal();
     const live = readBands(bands.current);
     if (!live) idleBands(bands.current, t, 0.18);
     const bass = (bands.current[0] + bands.current[1]) / 2;
@@ -69,9 +71,9 @@ export function VaporBackdrop() {
     const horizon = h * 0.62;
     // Sky
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#020204');
-    sky.addColorStop(0.7, '#08030f');
-    sky.addColorStop(1, '#1a0526');
+    sky.addColorStop(0, P.sky0);
+    sky.addColorStop(0.7, P.sky1);
+    sky.addColorStop(1, P.sky2);
     ctx.fillStyle = sky; ctx.fillRect(0, 0, w, horizon);
 
     for (const s of STARS) {
@@ -83,7 +85,7 @@ export function VaporBackdrop() {
 
     // Aurora haze: drifting ribbons instead of a sun
     for (let k = 0; k < 3; k += 1) {
-      const hue = [184, 265, 312][k];
+      const hue = P.hues[k];
       ctx.beginPath();
       for (let x = 0; x <= w; x += 12) {
         const y = horizon * (0.42 + k * 0.1) + Math.sin(x * 0.004 + t * (0.25 + k * 0.08) + k * 2) * horizon * 0.07 + Math.sin(x * 0.011 - t * 0.4) * horizon * 0.02;
@@ -101,8 +103,8 @@ export function VaporBackdrop() {
     const cx = w * 0.5;
     const cy = horizon - R * 0.55;
     const halo = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 2.2);
-    halo.addColorStop(0, `rgba(139,92,255,${0.16 + bass * 0.2})`);
-    halo.addColorStop(1, 'rgba(139,92,255,0)');
+    halo.addColorStop(0, `rgba(${P.rgb2},${0.16 + bass * 0.2})`);
+    halo.addColorStop(1, `rgba(${P.rgb2},0)`);
     ctx.fillStyle = halo; ctx.fillRect(0, 0, w, horizon);
     const rotY = t * 0.18; const tilt = 0.42;
     const cT = Math.cos(tilt); const sT = Math.sin(tilt);
@@ -121,7 +123,7 @@ export function VaporBackdrop() {
         const depth = (z + 1) / 2;
         const px = cx + x * R; const py = cy + y * R;
         if (py > horizon) continue;
-        const hue = 184 + (j / LON) * 130;
+        const hue = P.hueBase + (j / LON) * P.hueSpan;
         ctx.fillStyle = `hsla(${hue},100%,${60 + depth * 25}%,${0.25 + depth * 0.75})`;
         ctx.shadowColor = `hsl(${hue},100%,60%)`; ctx.shadowBlur = depth > 0.6 ? 6 : 0;
         const size = 1 + depth * 2.4;
@@ -130,23 +132,23 @@ export function VaporBackdrop() {
     }
     ctx.shadowBlur = 0;
     // Equator ring
-    ctx.strokeStyle = `rgba(0,240,255,${0.35 + bass * 0.4})`;
-    ctx.lineWidth = 1.4; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 14;
+    ctx.strokeStyle = `rgba(${P.rgb1},${0.35 + bass * 0.4})`;
+    ctx.lineWidth = 1.4; ctx.shadowColor = P.c1; ctx.shadowBlur = 14;
     ctx.beginPath(); ctx.ellipse(cx, cy, R * 1.35, R * 1.35 * 0.22, -0.12, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = `rgba(255,43,214,${0.2 + bass * 0.3})`; ctx.shadowColor = '#ff2bd6';
+    ctx.strokeStyle = `rgba(${P.rgb3},${0.2 + bass * 0.3})`; ctx.shadowColor = P.c3;
     ctx.beginPath(); ctx.ellipse(cx, cy, R * 1.6, R * 1.6 * 0.18, 0.1 + t * 0.05, 0, Math.PI * 2); ctx.stroke();
     ctx.shadowBlur = 0;
 
     // Floor
     const floor = ctx.createLinearGradient(0, horizon, 0, h);
-    floor.addColorStop(0, '#12031c'); floor.addColorStop(1, '#000');
+    floor.addColorStop(0, P.floor); floor.addColorStop(1, '#000');
     ctx.fillStyle = floor; ctx.fillRect(0, horizon, w, h - horizon);
 
     // Perspective grid
     const glow = 0.35 + bass * 0.65;
     ctx.lineWidth = 1;
-    ctx.strokeStyle = `rgba(255,43,214,${0.55 * glow})`;
-    ctx.shadowColor = '#ff2bd6'; ctx.shadowBlur = 8 * glow;
+    ctx.strokeStyle = `rgba(${P.rgb3},${0.55 * glow})`;
+    ctx.shadowColor = P.c3; ctx.shadowBlur = 8 * glow;
     const speed = (t * (0.35 + bass * 0.6)) % 1;
     for (let i = 0; i < 22; i += 1) {
       const z = (i + 1 - speed) / 22;
@@ -155,7 +157,7 @@ export function VaporBackdrop() {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = `rgba(0,240,255,${0.35 * glow})`; ctx.shadowColor = '#00f0ff';
+    ctx.strokeStyle = `rgba(${P.rgb1},${0.35 * glow})`; ctx.shadowColor = P.c1;
     for (let i = -24; i <= 24; i += 1) {
       ctx.beginPath(); ctx.moveTo(cx + i * w * 0.012, horizon); ctx.lineTo(cx + i * w * 0.16, h); ctx.stroke();
     }
@@ -163,10 +165,10 @@ export function VaporBackdrop() {
 
     // Horizon line + fade
     const line = ctx.createLinearGradient(0, 0, w, 0);
-    line.addColorStop(0, 'rgba(0,240,255,0)'); line.addColorStop(0.5, 'rgba(255,255,255,0.9)'); line.addColorStop(1, 'rgba(0,240,255,0)');
+    line.addColorStop(0, `rgba(${P.rgb1},0)`); line.addColorStop(0.5, 'rgba(255,255,255,0.9)'); line.addColorStop(1, `rgba(${P.rgb1},0)`);
     ctx.fillStyle = line; ctx.fillRect(0, horizon - 0.5, w, 1.2);
     const fog = ctx.createLinearGradient(0, horizon - 40, 0, horizon + 60);
-    fog.addColorStop(0, 'rgba(255,43,214,0)'); fog.addColorStop(0.5, `rgba(255,43,214,${0.08 + bass * 0.12})`); fog.addColorStop(1, 'rgba(255,43,214,0)');
+    fog.addColorStop(0, `rgba(${P.rgb3},0)`); fog.addColorStop(0.5, `rgba(${P.rgb3},${0.08 + bass * 0.12})`); fog.addColorStop(1, `rgba(${P.rgb3},0)`);
     ctx.fillStyle = fog; ctx.fillRect(0, horizon - 40, w, 100);
   }, 45);
 
@@ -190,6 +192,7 @@ export function SpectrumBars({ bars = 48, className = '', energy = 0.75, mirror 
   const peaks = useRef(new Float32Array(bars));
   const smooth = useRef(new Float32Array(bars));
   const ref = useCanvasLoop((ctx, w, h, t) => {
+    const P = pal();
     if (data.current.length !== bars) { data.current = new Float32Array(bars); peaks.current = new Float32Array(bars); smooth.current = new Float32Array(bars); }
     const playing = live && readBands(data.current);
     if (!playing) idleBands(data.current, t, energy);
@@ -197,14 +200,14 @@ export function SpectrumBars({ bars = 48, className = '', energy = 0.75, mirror 
     const bw = (w - gap * (bars - 1)) / bars;
     const mid = mirror ? h * 0.62 : h;
     const grad = ctx.createLinearGradient(0, mid, 0, 0);
-    grad.addColorStop(0, '#00f0ff'); grad.addColorStop(0.55, '#8b5cff'); grad.addColorStop(1, '#ff2bd6');
+    grad.addColorStop(0, P.c1); grad.addColorStop(0.55, P.c2); grad.addColorStop(1, P.c3);
     for (let i = 0; i < bars; i += 1) {
       smooth.current[i] += (data.current[i] - smooth.current[i]) * 0.35;
       const v = smooth.current[i];
       peaks.current[i] = Math.max(v, peaks.current[i] - 0.012);
       const x = i * (bw + gap);
       const bh = Math.max(2, v * mid * 0.96);
-      ctx.shadowColor = '#b44bff'; ctx.shadowBlur = playing ? 14 : 6;
+      ctx.shadowColor = P.c2; ctx.shadowBlur = playing ? 14 : 6;
       ctx.fillStyle = grad;
       ctx.fillRect(x, mid - bh, bw, bh);
       ctx.shadowBlur = 0;
@@ -214,7 +217,7 @@ export function SpectrumBars({ bars = 48, className = '', energy = 0.75, mirror 
       }
       if (mirror) {
         const rg = ctx.createLinearGradient(0, mid, 0, mid + bh * 0.6);
-        rg.addColorStop(0, 'rgba(0,240,255,0.28)'); rg.addColorStop(1, 'rgba(0,240,255,0)');
+        rg.addColorStop(0, `rgba(${P.rgb1},0.28)`); rg.addColorStop(1, `rgba(${P.rgb1},0)`);
         ctx.fillStyle = rg;
         ctx.fillRect(x, mid + 2, bw, bh * 0.6);
       }
@@ -228,13 +231,14 @@ export function SpectrumBars({ bars = 48, className = '', energy = 0.75, mirror 
 export function Oscilloscope({ className = '' }: { className?: string }) {
   const wave = useRef(new Float32Array(256));
   const ref = useCanvasLoop((ctx, w, h, t) => {
+    const P = pal();
     const live = readWave(wave.current);
     if (!live) for (let i = 0; i < wave.current.length; i += 1) {
       const x = i / wave.current.length;
       wave.current[i] = Math.sin(x * 18 + t * 3) * 0.22 * Math.sin(x * Math.PI) + Math.sin(x * 47 - t * 5) * 0.06;
     }
     const n = wave.current.length;
-    for (const [color, blur, width, off] of [['rgba(255,43,214,0.55)', 16, 3, 1.5], ['#00f0ff', 8, 1.3, 0]] as const) {
+    for (const [color, blur, width, off] of [[`rgba(${P.rgb3},0.55)`, 16, 3, 1.5], [P.c1, 8, 1.3, 0]] as const) {
       ctx.beginPath();
       for (let i = 0; i < n; i += 1) {
         const x = (i / (n - 1)) * w;
@@ -254,6 +258,7 @@ export function RadialScope({ className = '', active = false }: { className?: st
   const data = useRef(new Float32Array(96));
   const smooth = useRef(new Float32Array(96));
   const ref = useCanvasLoop((ctx, w, h, t) => {
+    const P = pal();
     const live = active && readBands(data.current);
     if (!live) idleBands(data.current, t, 0.28);
     const n = data.current.length;
@@ -264,7 +269,7 @@ export function RadialScope({ className = '', active = false }: { className?: st
     for (let i = 0; i < 6; i += 1) bass += data.current[i] / 6;
 
     const halo = ctx.createRadialGradient(cx, cy, base * 0.8, cx, cy, base * 1.7);
-    halo.addColorStop(0, `rgba(139,92,255,${0.12 + bass * 0.3})`); halo.addColorStop(1, 'rgba(139,92,255,0)');
+    halo.addColorStop(0, `rgba(${P.rgb2},${0.12 + bass * 0.3})`); halo.addColorStop(1, `rgba(${P.rgb2},0)`);
     ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
 
     for (let i = 0; i < n * 2; i += 1) {
@@ -274,7 +279,7 @@ export function RadialScope({ className = '', active = false }: { className?: st
       const a = rot + (i / (n * 2)) * Math.PI * 2;
       const r1 = base * (1.02 + bass * 0.04);
       const r2 = r1 + 4 + v * base * 0.55;
-      const hue = 185 + (i / (n * 2)) * 140;
+      const hue = P.hueBase + (i / (n * 2)) * P.hueSpan;
       ctx.strokeStyle = `hsla(${hue},100%,62%,${0.55 + v * 0.45})`;
       ctx.lineWidth = Math.max(1.2, (Math.PI * 2 * r1) / (n * 2) * 0.5);
       ctx.shadowColor = `hsl(${hue},100%,60%)`; ctx.shadowBlur = 10;
@@ -283,7 +288,7 @@ export function RadialScope({ className = '', active = false }: { className?: st
     ctx.shadowBlur = 0;
     ctx.lineWidth = 1;
     for (let ring = 0; ring < 3; ring += 1) {
-      ctx.strokeStyle = `rgba(0,240,255,${0.35 - ring * 0.1})`;
+      ctx.strokeStyle = `rgba(${P.rgb1},${0.35 - ring * 0.1})`;
       ctx.setLineDash([2, 6 + ring * 4]);
       ctx.beginPath(); ctx.arc(cx, cy, base * (1.75 + ring * 0.12), -rot * (ring + 1), -rot * (ring + 1) + Math.PI * 2); ctx.stroke();
     }
