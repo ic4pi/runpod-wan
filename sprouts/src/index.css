@@ -225,3 +225,86 @@
   .vx-wordmark { font-family: 'Syncopate', 'Sora', sans-serif; font-weight: 700; letter-spacing: 0.28em; }
 }
 @media (prefers-reduced-motion: reduce) { .animate-ping { animation: none; } }
+
+
+/* ───────────── Every control animated: sliders, buttons, chips, panels, drop zones ───────────── */
+@layer components {
+  /* Radix sliders */
+  .vx-slider-track { background: rgba(160,150,255,0.14); box-shadow: inset 0 0 0 1px rgba(160,150,255,0.12); }
+  .vx-slider-range {
+    background: linear-gradient(90deg, var(--vx-cyan), var(--vx-violet) 60%, var(--vx-magenta));
+    background-size: 200% 100%; animation: vx-flow 5s ease infinite;
+    box-shadow: 0 0 12px -2px var(--vx-cyan);
+  }
+  [data-orientation='vertical'] > .vx-slider-range { background: linear-gradient(0deg, var(--vx-cyan), var(--vx-violet) 60%, var(--vx-magenta)); background-size: 100% 200%; }
+  .vx-slider-thumb {
+    display: block; width: 18px; height: 18px; border-radius: 999px; background: #fff; border: 2px solid var(--vx-cyan);
+    box-shadow: 0 0 14px -2px var(--vx-cyan), 0 0 0 0 rgba(0,240,255,0.35);
+    transition: transform 0.18s cubic-bezier(.2,.8,.2,1), box-shadow 0.25s, border-color 0.25s;
+  }
+  .vx-slider-thumb:hover { transform: scale(1.18); box-shadow: 0 0 22px 0 var(--vx-cyan), 0 0 0 6px rgba(0,240,255,0.14); }
+  .vx-slider-thumb:active, .vx-slider-thumb:focus-visible { border-color: var(--vx-magenta); transform: scale(1.25); box-shadow: 0 0 26px 2px var(--vx-magenta), 0 0 0 8px rgba(255,43,214,0.16); outline: none; }
+}
+
+@layer base {
+  /* Native range sliders (mixer volume / pan) */
+  input[type='range'] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(90deg, var(--vx-cyan), var(--vx-violet) 60%, var(--vx-magenta)); background-size: 200% 100%; animation: vx-flow 6s ease infinite;
+    box-shadow: 0 0 12px -3px var(--vx-cyan); }
+  input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 999px; background: #fff; border: 2px solid var(--vx-cyan); box-shadow: 0 0 14px -2px var(--vx-cyan); transition: transform 0.18s, box-shadow 0.25s; }
+  input[type='range']::-moz-range-thumb { width: 16px; height: 16px; border-radius: 999px; background: #fff; border: 2px solid var(--vx-cyan); box-shadow: 0 0 14px -2px var(--vx-cyan); }
+  input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.18); box-shadow: 0 0 22px 0 var(--vx-cyan); }
+  input[type='range']:active::-webkit-slider-thumb { transform: scale(1.25); border-color: var(--vx-magenta); box-shadow: 0 0 26px 2px var(--vx-magenta); }
+
+  /* Every button reacts: lift, glow, press */
+  button, a, label, select { transition: transform 0.18s cubic-bezier(.2,.8,.2,1), box-shadow 0.25s, border-color 0.25s, color 0.2s, background-color 0.2s, filter 0.25s; }
+  button:not(:disabled):hover { filter: drop-shadow(0 0 10px rgba(0,240,255,0.35)); }
+  button:not(:disabled):active { transform: scale(0.97); }
+  select, input[type='number'], input[type='text'], input[type='email'], input[type='password'] {
+    background: rgba(3,3,8,0.65); border-radius: 0.7rem; }
+  select:focus, input[type='number']:focus, input[type='text']:focus { border-color: var(--vx-cyan); box-shadow: 0 0 0 3px rgba(0,240,255,0.14), 0 0 22px -8px var(--vx-cyan); outline: none; }
+
+  /* Selected chips / active tabs: gradient edge that breathes */
+  [aria-pressed='true'], [aria-current='page'] {
+    border-color: transparent !important;
+    background-image: linear-gradient(100deg, rgba(0,240,255,0.22), rgba(139,92,255,0.22) 55%, rgba(255,43,214,0.22)) !important;
+    box-shadow: 0 0 0 1px rgba(0,240,255,0.55), 0 0 22px -6px var(--vx-cyan), inset 0 0 18px -10px var(--vx-magenta);
+    color: #fff !important;
+    animation: vx-breathe 2.8s ease-in-out infinite;
+  }
+
+}
+
+/* Rules that target utility class names live outside @layer (Tailwind would rewrite them). */
+  /* Panels: glass instead of flat boxes */
+[class~='border'][class~='border-border'] { background-color: rgba(14,11,28,0.5); backdrop-filter: blur(12px) saturate(130%); -webkit-backdrop-filter: blur(12px) saturate(130%); border-color: rgba(160,150,255,0.16); }
+li[class~='border'][class~='border-border']:hover, [class~='border'][class~='border-border'] > li:hover { box-shadow: inset 2px 0 0 var(--vx-cyan), inset 0 0 40px -30px var(--vx-cyan); }
+
+/* Drop zones: scanning shimmer on hover */
+.border-dashed { border-color: rgba(0,240,255,0.35) !important; background-image: linear-gradient(110deg, transparent 30%, rgba(0,240,255,0.08) 50%, transparent 70%); background-size: 250% 100%; }
+.border-dashed:hover { animation: vx-scan 1.6s linear infinite; box-shadow: 0 0 30px -12px var(--vx-cyan), inset 0 0 30px -18px var(--vx-magenta); }
+
+/* Readouts glow like a hardware display */
+.tabular-nums { text-shadow: 0 0 14px rgba(0,240,255,0.55), 0 0 2px rgba(255,255,255,0.6); }
+
+/* Big round transport / record buttons */
+button.rounded-full { box-shadow: 0 0 0 1px rgba(0,240,255,0.25), 0 0 24px -8px var(--vx-cyan); }
+button.rounded-full.bg-primary { background: radial-gradient(circle at 35% 30%, #ff9be9, var(--vx-magenta) 55%, #8b1f7a) !important; box-shadow: 0 0 30px -2px var(--vx-magenta), 0 0 0 1px rgba(255,43,214,0.6); animation: vx-rec 1.4s ease-in-out infinite; }
+.animate-ping { background: var(--vx-magenta) !important; }
+
+/* Main action buttons (Mix, Mix & Master): the same flowing gradient as Grocery's primary button. */
+button[class~='bg-foreground'][class~='text-background'] {
+  background: linear-gradient(100deg, var(--vx-cyan), #7dd3ff 30%, var(--vx-violet) 65%, var(--vx-magenta)) !important;
+  background-size: 220% 100% !important; animation: vx-flow 6s ease infinite;
+  color: #04020a !important; border-radius: 999px;
+  box-shadow: 0 0 24px -4px rgba(0,240,255,0.55), 0 0 60px -20px rgba(255,43,214,0.8);
+}
+button[class~='bg-foreground'][class~='text-background']:disabled { opacity: 0.35; animation: none; }
+/* Recording state on the mixer / booth: magenta, pulsing. */
+button[class~='bg-primary'][class~='text-primary-foreground']:not(.rounded-full) {
+  background: linear-gradient(100deg, #ff2bd6, #ff5a7a) !important; color: #fff !important; animation: vx-rec 1.4s ease-in-out infinite;
+}
+
+@keyframes vx-breathe { 0%,100% { box-shadow: 0 0 0 1px rgba(0,240,255,0.55), 0 0 18px -8px var(--vx-cyan), inset 0 0 18px -10px var(--vx-magenta); } 50% { box-shadow: 0 0 0 1px rgba(255,43,214,0.6), 0 0 28px -6px var(--vx-magenta), inset 0 0 22px -10px var(--vx-cyan); } }
+@keyframes vx-scan { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+@keyframes vx-rec { 0%,100% { box-shadow: 0 0 24px -4px var(--vx-magenta), 0 0 0 1px rgba(255,43,214,0.6); } 50% { box-shadow: 0 0 44px 2px var(--vx-magenta), 0 0 0 1px rgba(255,150,240,0.9); } }

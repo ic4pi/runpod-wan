@@ -69,7 +69,7 @@ describe('Stripe webhook', () => {
   });
 
   it('handles each module at its own price', async () => {
-    for (const [module, amount] of [['beet', 499], ['sprouts', 399]] as const) {
+    for (const [module, amount] of [['pastry', 599], ['sprouts', 399]] as const) {
       const f = ok();
       await call(event({ amount_total: amount }, { module }), f);
       expect(JSON.parse(String(grants(f)[0].init?.body)).module).toBe(module);
@@ -81,6 +81,7 @@ describe('Stripe webhook', () => {
     ['underpaid', event({ amount_total: 100 })],
     ['unknown module', event({}, { module: 'nope' })],
     ['module not for sale', event({}, { module: 'diced' })],
+    ['Beet is not for sale yet', event({}, { module: 'beet' })],
     ['bad user id', event({}, { user_id: "x'; drop table" })],
     ['no user id', event({}, { user_id: '' })],
     ['other event type', { ...event(), type: 'charge.refunded' }],

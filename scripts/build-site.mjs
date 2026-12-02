@@ -1,7 +1,6 @@
 // Builds every app and assembles one site:
 //   /            Grocery (real-audio beat store)
 //   /pastry/     Pastry   } gated by middleware.ts
-//   /beet/       Beet     }
 //   /sprouts/    Sprouts  }
 //   /account/    sign in and buy
 import { execFileSync } from 'node:child_process';
@@ -12,7 +11,7 @@ const root = process.cwd();
 const apps = [
   { dir: 'grocery', mount: '' },
   { dir: 'pastry', mount: 'pastry' },
-  { dir: 'beet', mount: 'beet' },
+  // Beet is not finished (it becomes a DAW later), so it is not built into the site.
   { dir: 'sprouts', mount: 'sprouts' },
 ];
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: 'inherit' });

@@ -47,7 +47,7 @@ export function LevelsPanel({ onChange }: { onChange?: () => void }) {
                   }}
                   aria-label={def.name}
                   data-testid={`fader-${def.key}`}
-                  className="h-28 [&_[data-slot=slider-range]]:bg-primary [&_[data-slot=slider-thumb]]:h-5 [&_[data-slot=slider-thumb]]:w-5 [&_[data-slot=slider-thumb]]:rounded-none [&_[data-slot=slider-thumb]]:border-foreground [&_[data-slot=slider-thumb]]:bg-foreground [&_[data-slot=slider-track]]:w-0.5 [&_[data-slot=slider-track]]:bg-border"
+                  className="h-28 [&_[data-slot=slider-track]]:w-1"
                 />
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-foreground">{def.name}</span>

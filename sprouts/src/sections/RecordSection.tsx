@@ -703,6 +703,7 @@ export function RecordSection() {
                 key={t.id}
                 onClick={() => { if (pro || t.id === DEFAULT_TEMPLATE_ID) setTemplateId(t.id); }}
                 disabled={!pro && t.id !== DEFAULT_TEMPLATE_ID}
+                aria-pressed={active}
                 aria-disabled={!pro && t.id !== DEFAULT_TEMPLATE_ID}
                 className={`group min-h-11 shrink-0 border px-4 py-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   active

@@ -15,12 +15,10 @@ const session = { access_token: 'AT', refresh_token: 'RT', expires_in: 3600, use
 beforeEach(() => { setEnv(); vi.unstubAllGlobals(); });
 
 describe('catalog and prices', () => {
-  it('prices follow contribution: Pastry > Beet > Sprouts, all inside the README range', () => {
+  it('prices follow contribution: Pastry > Sprouts Pro; Beet is not for sale yet', () => {
     const p = Object.fromEntries(MODULES.map((m) => [m.id, m.priceCents]));
-    expect(p.pastry!).toBeGreaterThan(p.beet!);
-    expect(p.beet!).toBeGreaterThan(p.sprouts!);
-    for (const id of ['pastry', 'beet', 'sprouts']) { expect(p[id]!).toBeGreaterThanOrEqual(399); expect(p[id]!).toBeLessThanOrEqual(599); }
-    expect(p).toMatchObject({ pastry: 599, beet: 499, sprouts: 399 });
+    expect(p.pastry!).toBeGreaterThan(p.sprouts!);
+    expect(p).toMatchObject({ pastry: 599, sprouts: 399, beet: null });
   });
   it('Diced is listed but cannot be bought', () => {
     const d = MODULES.find((m) => m.id === 'diced')!;
@@ -136,10 +134,10 @@ describe('checkout', () => {
   });
   it('takes the price from the server, never from the browser', async () => {
     const f = fakeFetch(supa.user(), supa.owned(), stripeOk); vi.stubGlobal('fetch', f.fn);
-    await checkout(post('/api/checkout', { module: 'beet', priceCents: 1, amount: 1 }, { cookie: 'pa=AT' }));
-    expect(new URLSearchParams(String(f.calls.find((c) => c.url.includes('stripe'))!.init?.body)).get('line_items[0][price_data][unit_amount]')).toBe('499');
+    await checkout(post('/api/checkout', { module: 'sprouts', priceCents: 1, amount: 1 }, { cookie: 'pa=AT' }));
+    expect(new URLSearchParams(String(f.calls.find((c) => c.url.includes('stripe'))!.init?.body)).get('line_items[0][price_data][unit_amount]')).toBe('399');
   });
-  it.each([['diced'], ['nope'], [undefined], [42]])('will not sell %s', async (m) => {
+  it.each([['diced'], ['beet'], ['nope'], [undefined], [42]])('will not sell %s', async (m) => {
     vi.stubGlobal('fetch', fakeFetch(supa.user(), supa.owned(), stripeOk).fn);
     expect((await buy(m)).status).toBe(400);
   });
