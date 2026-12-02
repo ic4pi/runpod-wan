@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ThemeToggle } from '@/components/vx/ThemeToggle';
 import { ArrowLeft, ArrowRight, Check, Download, Loader2, Pause, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
@@ -234,6 +235,7 @@ export default function App() {
           </button>
           <SpectrumBars bars={20} mirror={false} energy={0.85} className="hidden h-7 w-36 opacity-80 md:block" />
           <nav aria-label="Products" className="flex items-center gap-1 sm:gap-2">
+            <ThemeToggle />
             <a href="/sprouts/" className="hidden min-h-11 items-center rounded-full px-4 font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--vx-dim)] transition hover:bg-white/5 hover:text-white sm:flex">Sprouts</a>
             <a href="/pastry/" className="hidden min-h-11 items-center rounded-full px-4 font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--vx-dim)] transition hover:bg-white/5 hover:text-white sm:flex">Pastry</a>
             {account.available && !account.loading && (account.email
