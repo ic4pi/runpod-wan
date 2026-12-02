@@ -7,6 +7,8 @@ import { createFxBus, createStrip, setStrip, type FxBus, type Strip } from './fx
 export class Transport {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  /** Taps the final output so the EQ shows what you hear. */
+  private analyser: AnalyserNode | null = null;
   private bus!: FxBus;
   private strips = new Map<string, Strip>();
   private timer: number | null = null;
@@ -18,6 +20,8 @@ export class Transport {
 
   constructor(getSession: () => Session) { this.getSession = getSession; }
 
+  getAnalyser(): AnalyserNode | null { return this.analyser; }
+
   private ensure(): AudioContext {
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -25,7 +29,8 @@ export class Transport {
       this.master = this.ctx.createGain(); this.master.gain.value = 0.85;
       const lim = this.ctx.createDynamicsCompressor();
       lim.threshold.value = -4; lim.ratio.value = 12; lim.knee.value = 3; lim.attack.value = 0.003; lim.release.value = 0.1;
-      this.master.connect(lim); lim.connect(this.ctx.destination);
+      this.analyser = this.ctx.createAnalyser(); this.analyser.fftSize = 2048; this.analyser.smoothingTimeConstant = 0.78;
+      this.master.connect(lim); lim.connect(this.analyser); this.analyser.connect(this.ctx.destination);
       this.bus = createFxBus(this.ctx, this.master, this.getSession().bpm);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
