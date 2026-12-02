@@ -5,6 +5,7 @@ import { RecordSection, RecordHalo } from '@/sections/RecordSection';
 import { MixerSection } from '@/sections/MixerSection';
 import { TakesSection } from '@/sections/TakesSection';
 import { Toaster } from '@/components/ui/sonner';
+import { VaporBackdrop } from '@/components/vx/Visuals';
 import { EntitlementProvider, ProNote, useEntitlement } from '@/lib/entitlement';
 
 const TABS: { id: Tab; label: string; icon: typeof Mic }[] = [
@@ -15,8 +16,8 @@ const TABS: { id: Tab; label: string; icon: typeof Mic }[] = [
 
 function Wordmark() {
   return (
-    <h1 className="font-display text-xl font-medium tracking-tight text-foreground">
-      SPROUTS
+    <h1 className="text-lg text-foreground">
+      <span className="vx-wordmark vx-chrome">SPROUTS</span>
       <span className="text-primary">.</span>
       <span className="ml-2 align-middle font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground/60">Grocery</span>
     </h1>
@@ -55,7 +56,8 @@ function Shell() {
   const template = getTemplate(templateId);
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="relative min-h-dvh text-foreground">
+      <VaporBackdrop />
       <div className="lg:grid lg:grid-cols-[minmax(400px,42%)_1fr]">
         {/* Left / hero panel — the halo owns this space */}
         <aside className="flex flex-col border-b border-border lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-r">

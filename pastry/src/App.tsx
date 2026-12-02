@@ -10,6 +10,8 @@ import { consumePastryHandoff } from '@/lib/handoff';
 import { DEFAULT_TEMPLATE_ID, LEVEL_DEFS, NEUTRAL_LEVELS, TEMPLATES, getTemplate, type Levels } from '@/lib/templates';
 import { useSmk } from '@/lib/smk';
 import { Toaster } from '@/components/ui/sonner';
+import { SpectrumBars, VaporBackdrop } from '@/components/vx/Visuals';
+import { setVxSource } from '@/lib/vx-analyser';
 
 const MAX_STEMS = 24;
 const ROLES: { id: Role; label: string }[] = [
@@ -35,7 +37,9 @@ export default function App() {
   const template = getTemplate(templateId);
   const neutral = LEVEL_DEFS.every((d) => levels[d.key] === 1);
 
+  const anRef = useRef<AnalyserNode | null>(null);
   const stop = () => {
+    setVxSource(anRef.current, false);
     const s = srcRef.current;
     if (s) { s.onended = null; try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }
     srcRef.current = null; setPlaying(false);
@@ -110,8 +114,11 @@ export default function App() {
     const ctx = (ctxRef.current ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)());
     if (ctx.state === 'suspended') await ctx.resume();
     const src = ctx.createBufferSource();
-    src.buffer = master; src.connect(ctx.destination);
-    src.onended = () => { srcRef.current = null; setPlaying(false); };
+    // The master runs through an analyser so the EQ shows the real mix.
+    const an = (anRef.current ??= (() => { const n = ctx.createAnalyser(); n.fftSize = 2048; n.smoothingTimeConstant = 0.78; n.connect(ctx.destination); return n; })());
+    src.buffer = master; src.connect(an);
+    setVxSource(an, true);
+    src.onended = () => { srcRef.current = null; setPlaying(false); setVxSource(an, false); };
     srcRef.current = src; setPlaying(true); src.start();
   };
 
@@ -138,14 +145,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="relative min-h-dvh text-foreground">
+      <VaporBackdrop />
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-5 pb-16 pt-6">
         <header>
-          <h1 className="text-xl font-medium tracking-tight">
-            PASTRY<span className="text-primary">.</span>
+          <h1 className="text-lg">
+            <span className="vx-wordmark vx-chrome">PASTRY</span><span className="text-primary">.</span>
             <span className="ml-2 align-middle font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground/60">Mix &amp; Master</span>
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">Pick a sound, drop your stems, get a finished master.</p>
+          <div className="vx-panel mt-4 overflow-hidden px-3 pb-2 pt-3"><SpectrumBars bars={48} className="h-24 w-full" /></div>
           {smk === 'connected' && (
             <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.15em] text-primary">SMK on — knobs 1–4 are the Fine-tune levels, transport plays/stops, REC mixes</p>
           )}

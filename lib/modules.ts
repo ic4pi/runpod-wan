@@ -24,9 +24,10 @@ export const MODULES: ModuleInfo[] = [
     priceCents: 599, status: 'live',
   },
   {
-    id: 'beet', name: 'Beet', tagline: 'Make the beat',
-    why: 'Builds the backing track from scratch with drums, bass and synths, so you do not need outside beats.',
-    priceCents: 499, status: 'live',
+    // Not finished: Beet becomes a full DAW later. Not built into the site and not for sale.
+    id: 'beet', name: 'Beet', tagline: 'DAW, coming later',
+    why: 'A full DAW for making beats. Coming later.',
+    priceCents: null, status: 'soon',
   },
   {
     id: 'sprouts', name: 'Sprouts Pro', tagline: 'Pro vocals',
@@ -41,7 +42,7 @@ export const MODULES: ModuleInfo[] = [
 ];
 
 /** Folders behind the paywall. Sprouts is open to everyone: its free version is gated in the app, and Pro unlocks the rest. */
-export const PAID_PATHS: ModuleId[] = ['pastry', 'beet'];
+export const PAID_PATHS: ModuleId[] = ['pastry', 'beet'];  // /beet is not built; kept locked in case it is reached
 
 export const getModule = (id: unknown): ModuleInfo | undefined => MODULES.find((m) => m.id === id);
 export const isBuyable = (m: ModuleInfo | undefined): m is ModuleInfo & { priceCents: number } =>

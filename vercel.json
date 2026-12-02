@@ -11,8 +11,8 @@
       "permanent": true
     },
     {
-      "source": "/beet",
-      "destination": "/beet/",
+      "source": "/beet/:path*",
+      "destination": "/",
       "permanent": true
     },
     {

@@ -16,7 +16,8 @@ import { DEFAULT_TEMPLATE_ID, getTemplate, guessRole, TEMPLATES, type Levels } f
 import { ProNote, useEntitlement } from '@/lib/entitlement';
 import { smk } from '@/lib/audio/midi';
 import { ControllerPanel } from '@/components/ControllerPanel';
-import { HaloVisualizer } from '@/components/HaloVisualizer';
+import { RadialScope, SpectrumBars } from '@/components/vx/Visuals';
+import { setVxSource } from '@/lib/vx-analyser';
 import { LevelsPanel } from '@/components/LevelsPanel';
 import { playback } from '@/lib/audio/playback';
 import type { LayerRole, StoredStack } from '@/lib/audio/db';
@@ -702,6 +703,7 @@ export function RecordSection() {
                 key={t.id}
                 onClick={() => { if (pro || t.id === DEFAULT_TEMPLATE_ID) setTemplateId(t.id); }}
                 disabled={!pro && t.id !== DEFAULT_TEMPLATE_ID}
+                aria-pressed={active}
                 aria-disabled={!pro && t.id !== DEFAULT_TEMPLATE_ID}
                 className={`group min-h-11 shrink-0 border px-4 py-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   active
@@ -1098,7 +1100,14 @@ export function RecordHalo({ className }: { className?: string }) {
   const { playingKey } = useSession();
   const [recLive, setRecLive] = useState(false);
   useEffect(() => engine.on('recording-changed', () => setRecLive(engine.recording)), []);
+  // Whatever is making sound drives the visuals: playback, or the mic while recording.
   const analyser = playingKey ? playback.analyser : engine.analyser;
-  const mode = playingKey ? 'playback' : recLive ? 'live' : 'idle';
-  return <HaloVisualizer analyser={analyser} mode={mode} className={className} />;
+  const live = !!playingKey || recLive;
+  useEffect(() => { setVxSource(analyser, live); }, [analyser, live]);
+  return (
+    <div className={className}>
+      <RadialScope active={live} className="absolute inset-0 h-full w-full" />
+      <SpectrumBars bars={40} className="absolute inset-x-6 bottom-3 h-24" />
+    </div>
+  );
 }

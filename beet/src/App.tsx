@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Download, FileMusic, FilePlus, Mic, Package, Play, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
+import { SpectrumBars, VaporBackdrop } from '@/components/vx/Visuals';
+import { setVxSource } from '@/lib/vx-analyser';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { PianoRoll, noteName, type Picked, type Tool } from '@/components/PianoRoll';
@@ -66,6 +68,7 @@ export default function App() {
 
   useEffect(() => { const t = setTimeout(() => saveSession(session), 400); return () => clearTimeout(t); }, [session]);
   useEffect(() => () => transport.stop(), [transport]);
+  useEffect(() => { setVxSource(transport.getAnalyser(), playing); }, [transport, playing]);
 
   /** Apply a change. record=true makes it undoable (sliders and typing are not recorded). */
   const apply = useCallback((fn: (s: Session) => Session, record = false) => {
@@ -232,11 +235,12 @@ export default function App() {
   const smkLabel = smk === 'connected' ? 'SMK on' : '';
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="relative min-h-dvh text-foreground">
+      <VaporBackdrop />
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pb-24 pt-5">
         <header className="flex flex-wrap items-center gap-3">
-          <h1 className="mr-2 text-xl font-medium tracking-tight">
-            BEET<span className="text-primary">.</span>
+          <h1 className="mr-2 text-lg">
+            <span className="vx-wordmark vx-chrome">BEET</span><span className="text-primary">.</span>
             <span className="ml-2 align-middle font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground/60">Synth &amp; Drums</span>
           </h1>
           <Button onClick={togglePlay} className="min-h-11 min-w-24" aria-label={playing ? 'Stop' : 'Play'}>
@@ -280,6 +284,7 @@ export default function App() {
             <Button variant="ghost" className="min-h-11" onClick={newProject}><FilePlus className="mr-2 h-4 w-4" /> New</Button>
           </div>
         </header>
+        <div className="vx-panel overflow-hidden px-3 pb-2 pt-3"><SpectrumBars bars={48} className="h-24 w-full" /></div>
 
         <section className="flex flex-wrap gap-2" aria-label="Tracks">
           {session.tracks.map((t) => (
